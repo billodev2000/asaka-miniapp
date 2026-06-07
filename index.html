@@ -552,34 +552,66 @@ function fillReview() {
   document.getElementById('review-text').textContent = document.getElementById('shikoyatMatni').value;
 }
 
+// === O'ZGARTIRING: Sizning bot tokeningiz va kanal ===
+const BOT_TOKEN = "SIZNING_BOT_TOKEN";   // BotFather dan olgan token
+const CHANNEL_ID = "SIZNING_KANAL_ID";  // Masalan: @asaka_talim_shikoyat
+
 async function submitShikoyat() {
   const btn = document.getElementById('submitBtn');
   btn.disabled = true;
   btn.innerHTML = '<div class="spinner"></div> Yuborilmoqda...';
-  await new Promise(r => setTimeout(r, 2000));
 
   const id = Date.now().toString().slice(-4);
   const sana = new Date().toLocaleDateString('uz-UZ', {day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
   const ism = state.anon ? 'Anonim' : (document.getElementById('ism').value.trim() || 'Anonim');
+  const muassasa = document.getElementById('muassasa').value;
+  const matni = document.getElementById('shikoyatMatni').value;
+  const kategoriya = katMap[state.kategoriya];
 
-  const shikoyat = {
-    id, sana, ism,
-    muassasa: document.getElementById('muassasa').value,
-    kategoriya: katMap[state.kategoriya],
-    matni: document.getElementById('shikoyatMatni').value,
-    fayl: state.fileName,
-    holat: 'kutmoqda',
-    holat_text: 'Kutmoqda',
-    admin_javob: null
-  };
+  // Telegram ga yuboriladigan xabar
+  const xabar =
+    `🏛️ <b>ASAKA TA'LIM SHIKOYATI #${id}</b>\n` +
+    `${'─'.repeat(28)}\n\n` +
+    `🏫 <b>Muassasa:</b> ${muassasa}\n` +
+    `👤 <b>Murojaat qiluvchi:</b> ${ism}\n` +
+    `📅 <b>Sana:</b> ${sana}\n` +
+    `📂 <b>Kategoriya:</b> ${kategoriya}\n\n` +
+    `📝 <b>Shikoyat:</b>\n${matni}\n\n` +
+    `${'─'.repeat(28)}\n` +
+    `⏳ <b>Holat:</b> Kutmoqda\n` +
+    `#miniapp #shikoyat`;
 
-  state.shikoyatlar.unshift(shikoyat);
-  localStorage.setItem('shikoyatlar', JSON.stringify(state.shikoyatlar));
+  try {
+    // Kanalga yuborish
+    const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        chat_id: CHANNEL_ID,
+        text: xabar,
+        parse_mode: 'HTML'
+      })
+    });
 
-  if (tg) tg.sendData(JSON.stringify(shikoyat));
+    const result = await res.json();
+    if (!result.ok) throw new Error(result.description);
 
-  document.getElementById('shikoyat-id-display').textContent = '#' + id;
-  goStep(4);
+    // Shikoyatni saqlash
+    const shikoyat = {
+      id, sana, ism, muassasa, kategoriya, matni,
+      holat: 'kutmoqda', holat_text: 'Kutmoqda', admin_javob: null
+    };
+    state.shikoyatlar.unshift(shikoyat);
+    localStorage.setItem('shikoyatlar', JSON.stringify(state.shikoyatlar));
+
+    document.getElementById('shikoyat-id-display').textContent = '#' + id;
+    goStep(4);
+
+  } catch(e) {
+    showToast('❌ Xatolik: ' + e.message, 4000);
+    console.error(e);
+  }
+
   btn.disabled = false;
   btn.innerHTML = '✅ Yuborish';
 }
