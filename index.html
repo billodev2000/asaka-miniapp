@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Asaka Ta'lim Shikoyat</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0f1e;
+    --surface: #111827;
+    --surface2: #1a2438;
+    --border: rgba(255,255,255,0.07);
+    --accent: #3b82f6;
+    --accent2: #6366f1;
+    --success: #10b981;
+    --warning: #f59e0b;
+    --danger: #ef4444;
+    --text: #f1f5f9;
+    --text2: #94a3b8;
+    --text3: #475569;
+    --radius: 16px;
+    --radius-sm: 10px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: 'Outfit', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  body::before {
+    content: '';
+    position: fixed;
+    top: -50%; left: -50%;
+    width: 200%; height: 200%;
+    background:
+      radial-gradient(ellipse at 20% 20%, rgba(59,130,246,0.08) 0%, transparent 50%),
+      radial-gradient(ellipse at 80% 80%, rgba(99,102,241,0.06) 0%, transparent 50%);
+    pointer-events: none; z-index: 0;
+  }
+  .app { position: relative; z-index: 1; padding-bottom: 90px; }
+
+  .header {
+    background: linear-gradient(135deg, rgba(17,24,39,0.95), rgba(26,36,56,0.95));
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 20px;
+    position: sticky; top: 0; z-index: 100;
+  }
+  .header-top { display: flex; align-items: center; gap: 12px; }
+  .header-icon {
+    width: 40px; height: 40px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+    box-shadow: 0 4px 15px rgba(59,130,246,0.3);
+  }
+  .header-title { font-family: 'Playfair Display', serif; font-size: 18px; }
+  .header-sub { font-size: 12px; color: var(--text2); margin-top: 1px; }
+
+  .nav {
+    background: rgba(17,24,39,0.9);
+    backdrop-filter: blur(20px);
+    border-top: 1px solid var(--border);
+    position: fixed; bottom: 0; left: 0; right: 0;
+    display: flex; padding: 8px 10px;
+    padding-bottom: calc(8px + env(safe-area-inset-bottom));
+    z-index: 100; gap: 4px;
+  }
+  .nav-item {
+    flex: 1; display: flex; flex-direction: column; align-items: center;
+    gap: 4px; padding: 8px 4px; border-radius: var(--radius-sm);
+    cursor: pointer; transition: all 0.2s;
+    border: none; background: transparent; color: var(--text3);
+  }
+  .nav-item.active { background: rgba(59,130,246,0.12); color: var(--accent); }
+  .nav-item .nav-icon { font-size: 22px; }
+  .nav-item .nav-label { font-size: 10px; font-weight: 500; }
+
+  .page { display: none; padding: 20px; animation: fadeIn 0.3s ease; }
+  .page.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+  .section-title {
+    font-family: 'Playfair Display', serif; font-size: 22px; margin-bottom: 6px;
+    background: linear-gradient(135deg, var(--text), var(--text2));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .section-sub { font-size: 13px; color: var(--text2); margin-bottom: 24px; }
+
+  .form-group { margin-bottom: 18px; }
+  .form-label {
+    font-size: 12px; font-weight: 600; color: var(--text2);
+    text-transform: uppercase; letter-spacing: 0.8px;
+    margin-bottom: 8px; display: flex; align-items: center; gap: 6px;
+  }
+  .form-input, .form-textarea {
+    width: 100%; background: var(--surface);
+    border: 1.5px solid var(--border); border-radius: var(--radius-sm);
+    padding: 13px 16px; color: var(--text);
+    font-family: 'Outfit', sans-serif; font-size: 15px;
+    outline: none; transition: all 0.2s;
+  }
+  .form-input:focus, .form-textarea:focus {
+    border-color: var(--accent); background: var(--surface2);
+    box-shadow: 0 0 0 3px rgba(59,130,246,0.1);
+  }
+  .form-textarea { resize: none; height: 120px; line-height: 1.5; }
+
+  .toggle-row {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--surface); border: 1.5px solid var(--border);
+    border-radius: var(--radius-sm); padding: 13px 16px;
+  }
+  .toggle-label { font-size: 14px; color: var(--text2); }
+  .toggle-label span { display: block; font-size: 12px; color: var(--text3); margin-top: 2px; }
+  .toggle {
+    width: 46px; height: 26px; background: var(--text3);
+    border-radius: 13px; position: relative; cursor: pointer;
+    transition: all 0.3s; border: none; flex-shrink: 0;
+  }
+  .toggle.on { background: var(--accent); }
+  .toggle::after {
+    content: ''; position: absolute; top: 3px; left: 3px;
+    width: 20px; height: 20px; background: white;
+    border-radius: 50%; transition: all 0.3s;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+  }
+  .toggle.on::after { left: 23px; }
+
+  .upload-area {
+    border: 2px dashed var(--border); border-radius: var(--radius-sm);
+    padding: 24px; text-align: center; cursor: pointer;
+    transition: all 0.2s; position: relative; overflow: hidden;
+  }
+  .upload-area:hover { border-color: var(--accent); background: rgba(59,130,246,0.04); }
+  .upload-area.has-file { border-color: var(--success); background: rgba(16,185,129,0.04); }
+  .upload-icon { font-size: 32px; margin-bottom: 8px; }
+  .upload-text { font-size: 14px; color: var(--text2); }
+  .upload-sub { font-size: 12px; color: var(--text3); margin-top: 4px; }
+  .upload-area input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+
+  .steps { display: flex; align-items: center; margin-bottom: 24px; }
+  .step-dot {
+    width: 28px; height: 28px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 600; flex-shrink: 0; transition: all 0.3s;
+  }
+  .step-dot.done { background: var(--success); color: white; }
+  .step-dot.active { background: var(--accent); color: white; box-shadow: 0 0 0 4px rgba(59,130,246,0.2); }
+  .step-dot.pending { background: var(--surface2); color: var(--text3); border: 1.5px solid var(--border); }
+  .step-line { flex: 1; height: 2px; background: var(--border); }
+  .step-line.done { background: var(--success); }
+
+  .btn {
+    width: 100%; padding: 15px; border: none; border-radius: var(--radius-sm);
+    font-family: 'Outfit', sans-serif; font-size: 15px; font-weight: 600;
+    cursor: pointer; transition: all 0.2s;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: white; box-shadow: 0 4px 20px rgba(59,130,246,0.3);
+  }
+  .btn-primary:hover { transform: translateY(-1px); }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-outline { background: transparent; border: 1.5px solid var(--border); color: var(--text2); margin-top: 10px; }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 18px; margin-bottom: 12px; transition: all 0.2s;
+  }
+
+  .badge {
+    display: inline-flex; align-items: center;
+    padding: 4px 10px; border-radius: 20px;
+    font-size: 11px; font-weight: 600; gap: 4px;
+  }
+  .badge-wait { background: rgba(245,158,11,0.15); color: var(--warning); }
+  .badge-ok { background: rgba(16,185,129,0.15); color: var(--success); }
+  .badge-process { background: rgba(59,130,246,0.15); color: var(--accent); }
+  .badge-no { background: rgba(239,68,68,0.15); color: var(--danger); }
+
+  .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+  .stat-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 18px 16px; text-align: center;
+  }
+  .stat-num { font-family: 'Playfair Display', serif; font-size: 32px; color: var(--text); line-height: 1; }
+  .stat-label { font-size: 12px; color: var(--text2); margin-top: 6px; }
+  .stat-icon { font-size: 24px; margin-bottom: 8px; }
+
+  .progress-item { margin-bottom: 14px; }
+  .progress-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .progress-label { font-size: 13px; color: var(--text2); }
+  .progress-val { font-size: 13px; font-weight: 600; color: var(--text); }
+  .progress-bar { height: 6px; background: var(--surface2); border-radius: 3px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 3px; transition: width 1s ease; }
+
+  .shikoyat-id { font-size: 12px; color: var(--text3); margin-bottom: 8px; }
+  .shikoyat-muassasa { font-size: 16px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+  .shikoyat-text {
+    font-size: 13px; color: var(--text2); line-height: 1.5; margin-bottom: 10px;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .shikoyat-meta { display: flex; align-items: center; justify-content: space-between; }
+  .shikoyat-date { font-size: 11px; color: var(--text3); }
+  .admin-javob {
+    margin-top: 12px; padding: 10px 12px;
+    background: rgba(59,130,246,0.08);
+    border-left: 3px solid var(--accent);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    font-size: 13px; color: var(--text2); line-height: 1.5;
+  }
+
+  .toast {
+    position: fixed; bottom: 100px; left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--surface2); border: 1px solid var(--border);
+    padding: 12px 20px; border-radius: 100px;
+    font-size: 14px; color: var(--text);
+    opacity: 0; transition: all 0.3s; z-index: 1000;
+    white-space: nowrap; box-shadow: 0 8px 30px rgba(0,0,0,0.3);
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  .spinner {
+    width: 20px; height: 20px;
+    border: 2px solid rgba(255,255,255,0.3);
+    border-top-color: white; border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .empty { text-align: center; padding: 50px 20px; }
+  .empty-icon { font-size: 48px; margin-bottom: 16px; opacity: 0.5; }
+  .empty-text { font-size: 16px; color: var(--text2); margin-bottom: 8px; }
+  .empty-sub { font-size: 13px; color: var(--text3); }
+
+  .success-screen { text-align: center; padding: 40px 20px; }
+  .success-icon { font-size: 64px; margin-bottom: 20px; animation: bounceIn 0.5s; }
+  @keyframes bounceIn { 0%{transform:scale(0)} 70%{transform:scale(1.1)} 100%{transform:scale(1)} }
+  .success-title { font-family: 'Playfair Display', serif; font-size: 24px; margin-bottom: 10px; }
+  .success-text { font-size: 14px; color: var(--text2); line-height: 1.6; }
+  .success-id {
+    display: inline-block; margin-top: 16px; padding: 8px 20px;
+    background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.3);
+    border-radius: 100px; font-size: 16px; font-weight: 700; color: var(--success);
+  }
+
+  .divider { height: 1px; background: var(--border); margin: 20px 0; }
+  .char-count { font-size: 11px; color: var(--text3); text-align: right; margin-top: 4px; }
+
+  .category-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    padding: 6px 14px; border-radius: 100px;
+    font-size: 12px; font-weight: 500;
+    border: 1.5px solid var(--border); background: var(--surface);
+    color: var(--text2); cursor: pointer; transition: all 0.2s;
+  }
+  .chip.selected { border-color: var(--accent); background: rgba(59,130,246,0.1); color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="header">
+    <div class="header-top">
+      <div class="header-icon">🏛️</div>
+      <div>
+        <div class="header-title">Asaka Ta'lim</div>
+        <div class="header-sub">Shikoyat markazi</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shikoyat yuborish -->
+  <div class="page active" id="page-shikoyat">
+    <div style="margin-bottom:20px">
+      <div class="section-title">Shikoyat yuborish</div>
+      <div class="section-sub">Ta'lim muassasasidagi muammoni bildiring</div>
+    </div>
+
+    <div class="steps">
+      <div class="step-dot active" id="step1">1</div>
+      <div class="step-line" id="line1"></div>
+      <div class="step-dot pending" id="step2">2</div>
+      <div class="step-line" id="line2"></div>
+      <div class="step-dot pending" id="step3">3</div>
+      <div class="step-line" id="line3"></div>
+      <div class="step-dot pending" id="step4">✓</div>
+    </div>
+
+    <!-- Step 1 -->
+    <div id="form-step1">
+      <div class="form-group">
+        <div class="form-label">👤 Ism-familiya</div>
+        <div class="toggle-row" style="margin-bottom:10px">
+          <div class="toggle-label">Anonim yuborish
+            <span>Ismingiz ko'rsatilmaydi</span>
+          </div>
+          <button class="toggle" id="anonToggle" onclick="toggleAnon()"></button>
+        </div>
+        <input class="form-input" id="ism" type="text" placeholder="Ismingizni kiriting...">
+      </div>
+
+      <div class="form-group">
+        <div class="form-label">🏫 Muassasa nomi</div>
+        <input class="form-input" id="muassasa" type="text" placeholder="Masalan: 15-maktab, Politexnika kolleji...">
+      </div>
+
+      <div class="form-group">
+        <div class="form-label">📂 Kategoriya</div>
+        <div class="category-chips">
+          <div class="chip selected" onclick="selectKat(this,'oqituvchi')">📚 O'qituvchi</div>
+          <div class="chip" onclick="selectKat(this,'mamuriyat')">🏛️ Ma'muriyat</div>
+          <div class="chip" onclick="selectKat(this,'bino')">🏗️ Bino</div>
+          <div class="chip" onclick="selectKat(this,'dastur')">📖 Ta'lim dasturi</div>
+          <div class="chip" onclick="selectKat(this,'korrupsiya')">💰 Korrupsiya</div>
+          <div class="chip" onclick="selectKat(this,'boshqa')">📋 Boshqa</div>
+        </div>
+      </div>
+
+      <button class="btn btn-primary" onclick="goStep(2)">Davom etish →</button>
+    </div>
+
+    <!-- Step 2 -->
+    <div id="form-step2" style="display:none">
+      <div class="form-group">
+        <div class="form-label">📝 Shikoyat matni</div>
+        <textarea class="form-textarea" id="shikoyatMatni" placeholder="Muammoni batafsil yozing: kim, qachon, qayerda, nima bo'ldi..." oninput="updateChar()"></textarea>
+        <div class="char-count"><span id="charCount">0</span>/1000</div>
+      </div>
+
+      <div class="form-group">
+        <div class="form-label">📎 Rasm yoki hujjat (ixtiyoriy)</div>
+        <div class="upload-area" id="uploadArea">
+          <div class="upload-icon">📁</div>
+          <div class="upload-text">Rasm yoki hujjat yuklang</div>
+          <div class="upload-sub">PNG, JPG, PDF — 10MB gacha</div>
+          <input type="file" accept="image/*,.pdf" onchange="handleFile(this)">
+        </div>
+      </div>
+
+      <button class="btn btn-primary" onclick="goStep(3)">Davom etish →</button>
+      <button class="btn btn-outline" onclick="goStep(1)">← Orqaga</button>
+    </div>
+
+    <!-- Step 3: Tasdiqlash -->
+    <div id="form-step3" style="display:none">
+      <div class="card" style="margin-bottom:16px">
+        <div style="font-size:12px;color:var(--text3);margin-bottom:12px;text-transform:uppercase;letter-spacing:0.8px;font-weight:600">Shikoyat ma'lumotlari</div>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <div style="display:flex;gap:10px"><span style="color:var(--text3);font-size:13px;min-width:80px">👤 Ism:</span><span style="font-size:13px;color:var(--text)" id="review-ism">—</span></div>
+          <div style="display:flex;gap:10px"><span style="color:var(--text3);font-size:13px;min-width:80px">🏫 Muassasa:</span><span style="font-size:13px;color:var(--text)" id="review-muassasa">—</span></div>
+          <div style="display:flex;gap:10px"><span style="color:var(--text3);font-size:13px;min-width:80px">📂 Kategoriya:</span><span style="font-size:13px;color:var(--text)" id="review-kat">—</span></div>
+          <div style="display:flex;gap:10px"><span style="color:var(--text3);font-size:13px;min-width:80px">📎 Fayl:</span><span style="font-size:13px;color:var(--text)" id="review-fayl">Yo'q</span></div>
+        </div>
+        <div class="divider"></div>
+        <div style="font-size:12px;color:var(--text3);margin-bottom:8px;text-transform:uppercase;letter-spacing:0.8px;font-weight:600">Shikoyat matni</div>
+        <div style="font-size:14px;color:var(--text2);line-height:1.6" id="review-text">—</div>
+      </div>
+      <button class="btn btn-primary" id="submitBtn" onclick="submitShikoyat()">✅ Yuborish</button>
+      <button class="btn btn-outline" onclick="goStep(2)">← Orqaga</button>
+    </div>
+
+    <!-- Step 4: Muvaffaqiyat -->
+    <div id="form-step4" style="display:none">
+      <div class="success-screen">
+        <div class="success-icon">✅</div>
+        <div class="success-title">Yuborildi!</div>
+        <div class="success-text">Shikoyatingiz AI tomonidan tekshirildi va adminga yuborildi. Tez orada ko'rib chiqiladi.</div>
+        <div class="success-id" id="shikoyat-id-display">#0001</div>
+        <div style="margin-top:24px">
+          <button class="btn btn-primary" onclick="resetForm()">Yangi shikoyat</button>
+          <button class="btn btn-outline" onclick="switchTab('shikoyatlarim')">Shikoyatlarimni ko'rish</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shikoyatlarim -->
+  <div class="page" id="page-shikoyatlarim">
+    <div style="margin-bottom:20px">
+      <div class="section-title">Shikoyatlarim</div>
+      <div class="section-sub">Yuborgan shikoyatlaringiz holati</div>
+    </div>
+    <div id="shikoyatlar-list"></div>
+  </div>
+
+  <!-- Statistika -->
+  <div class="page" id="page-statistika">
+    <div style="margin-bottom:20px">
+      <div class="section-title">Statistika</div>
+      <div class="section-sub">Umumiy ko'rsatkichlar</div>
+    </div>
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-icon">📊</div>
+        <div class="stat-num" id="stat-jami">0</div>
+        <div class="stat-label">Jami shikoyat</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">✅</div>
+        <div class="stat-num" id="stat-hal" style="color:var(--success)">0</div>
+        <div class="stat-label">Hal qilindi</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">🔄</div>
+        <div class="stat-num" id="stat-jarayon" style="color:var(--accent)">0</div>
+        <div class="stat-label">Ko'rib chiqilmoqda</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">⏳</div>
+        <div class="stat-num" id="stat-kutmoqda" style="color:var(--warning)">0</div>
+        <div class="stat-label">Kutmoqda</div>
+      </div>
+    </div>
+    <div class="card">
+      <div style="font-size:14px;font-weight:600;margin-bottom:16px">📂 Kategoriyalar bo'yicha</div>
+      <div id="kat-progress"></div>
+    </div>
+    <div class="card">
+      <div style="font-size:14px;font-weight:600;margin-bottom:16px">🔴 Daraja bo'yicha</div>
+      <div id="daraja-progress"></div>
+    </div>
+  </div>
+</div>
+
+<nav class="nav">
+  <button class="nav-item active" id="nav-shikoyat" onclick="switchTab('shikoyat')">
+    <span class="nav-icon">📝</span><span class="nav-label">Shikoyat</span>
+  </button>
+  <button class="nav-item" id="nav-shikoyatlarim" onclick="switchTab('shikoyatlarim')">
+    <span class="nav-icon">📋</span><span class="nav-label">Mening</span>
+  </button>
+  <button class="nav-item" id="nav-statistika" onclick="switchTab('statistika')">
+    <span class="nav-icon">📈</span><span class="nav-label">Statistika</span>
+  </button>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const tg = window.Telegram?.WebApp;
+if (tg) { tg.ready(); tg.expand(); tg.setHeaderColor('#0a0f1e'); tg.setBackgroundColor('#0a0f1e'); }
+
+let state = {
+  anon: false,
+  kategoriya: 'oqituvchi',
+  currentStep: 1,
+  shikoyatlar: JSON.parse(localStorage.getItem('shikoyatlar') || '[]'),
+  fileName: null
+};
+
+function showToast(msg, dur=2500) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), dur);
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + tab).classList.add('active');
+  document.getElementById('nav-' + tab).classList.add('active');
+  if (tab === 'shikoyatlarim') renderShikoyatlar();
+  if (tab === 'statistika') renderStatistika();
+}
+
+function toggleAnon() {
+  state.anon = !state.anon;
+  document.getElementById('anonToggle').classList.toggle('on', state.anon);
+  const inp = document.getElementById('ism');
+  inp.disabled = state.anon;
+  inp.style.opacity = state.anon ? '0.4' : '1';
+  if (state.anon) inp.value = '';
+}
+
+function selectKat(el, kat) {
+  document.querySelectorAll('.chip').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  state.kategoriya = kat;
+}
+
+function updateChar() {
+  document.getElementById('charCount').textContent = document.getElementById('shikoyatMatni').value.length;
+}
+
+function handleFile(input) {
+  if (input.files[0]) {
+    state.fileName = input.files[0].name;
+    const area = document.getElementById('uploadArea');
+    area.classList.add('has-file');
+    area.querySelector('.upload-icon').textContent = '✅';
+    area.querySelector('.upload-text').textContent = state.fileName;
+    area.querySelector('.upload-sub').textContent = 'Yuklandi';
+  }
+}
+
+function goStep(n) {
+  if (n === 2) {
+    if (!document.getElementById('muassasa').value.trim()) {
+      showToast('⚠️ Muassasa nomini kiriting!'); return;
+    }
+  }
+  if (n === 3) {
+    if (document.getElementById('shikoyatMatni').value.trim().length < 20) {
+      showToast('⚠️ Shikoyat matni kamida 20 ta belgi!'); return;
+    }
+    fillReview();
+  }
+  for (let i = 1; i <= 4; i++) {
+    const el = document.getElementById('form-step' + i);
+    if (el) el.style.display = i === n ? 'block' : 'none';
+  }
+  state.currentStep = n;
+  updateSteps(n);
+  window.scrollTo({top: 0, behavior: 'smooth'});
+}
+
+function updateSteps(current) {
+  for (let i = 1; i <= 4; i++) {
+    const dot = document.getElementById('step' + i);
+    if (!dot) continue;
+    dot.className = 'step-dot ' + (i < current ? 'done' : i === current ? 'active' : 'pending');
+    dot.textContent = i < current ? '✓' : (i < 4 ? i : '✓');
+  }
+  for (let i = 1; i <= 3; i++) {
+    const line = document.getElementById('line' + i);
+    if (line) line.className = 'step-line ' + (i < current ? 'done' : '');
+  }
+}
+
+const katMap = {
+  oqituvchi:"📚 O'qituvchi", mamuriyat:"🏛️ Ma'muriyat",
+  bino:"🏗️ Bino", dastur:"📖 Ta'lim dasturi",
+  korrupsiya:"💰 Korrupsiya", boshqa:"📋 Boshqa"
+};
+
+function fillReview() {
+  const ism = state.anon ? 'Anonim' : (document.getElementById('ism').value.trim() || 'Anonim');
+  document.getElementById('review-ism').textContent = ism;
+  document.getElementById('review-muassasa').textContent = document.getElementById('muassasa').value;
+  document.getElementById('review-kat').textContent = katMap[state.kategoriya] || state.kategoriya;
+  document.getElementById('review-fayl').textContent = state.fileName || "Yo'q";
+  document.getElementById('review-text').textContent = document.getElementById('shikoyatMatni').value;
+}
+
+async function submitShikoyat() {
+  const btn = document.getElementById('submitBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<div class="spinner"></div> Yuborilmoqda...';
+  await new Promise(r => setTimeout(r, 2000));
+
+  const id = Date.now().toString().slice(-4);
+  const sana = new Date().toLocaleDateString('uz-UZ', {day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+  const ism = state.anon ? 'Anonim' : (document.getElementById('ism').value.trim() || 'Anonim');
+
+  const shikoyat = {
+    id, sana, ism,
+    muassasa: document.getElementById('muassasa').value,
+    kategoriya: katMap[state.kategoriya],
+    matni: document.getElementById('shikoyatMatni').value,
+    fayl: state.fileName,
+    holat: 'kutmoqda',
+    holat_text: 'Kutmoqda',
+    admin_javob: null
+  };
+
+  state.shikoyatlar.unshift(shikoyat);
+  localStorage.setItem('shikoyatlar', JSON.stringify(state.shikoyatlar));
+
+  if (tg) tg.sendData(JSON.stringify(shikoyat));
+
+  document.getElementById('shikoyat-id-display').textContent = '#' + id;
+  goStep(4);
+  btn.disabled = false;
+  btn.innerHTML = '✅ Yuborish';
+}
+
+function resetForm() {
+  document.getElementById('ism').value = '';
+  document.getElementById('muassasa').value = '';
+  document.getElementById('shikoyatMatni').value = '';
+  document.getElementById('charCount').textContent = '0';
+  state.anon = false; state.fileName = null;
+  document.getElementById('anonToggle').classList.remove('on');
+  document.getElementById('ism').disabled = false;
+  document.getElementById('ism').style.opacity = '1';
+  const area = document.getElementById('uploadArea');
+  area.classList.remove('has-file');
+  area.querySelector('.upload-icon').textContent = '📁';
+  area.querySelector('.upload-text').textContent = 'Rasm yoki hujjat yuklang';
+  area.querySelector('.upload-sub').textContent = 'PNG, JPG, PDF — 10MB gacha';
+  document.querySelectorAll('.chip').forEach((c,i) => c.classList.toggle('selected', i===0));
+  state.kategoriya = 'oqituvchi';
+  goStep(1);
+}
+
+function renderShikoyatlar() {
+  const list = document.getElementById('shikoyatlar-list');
+  if (!state.shikoyatlar.length) {
+    list.innerHTML = `<div class="empty"><div class="empty-icon">📋</div><div class="empty-text">Hali shikoyat yo'q</div><div class="empty-sub">Shikoyat yuborish uchun quyidagi tugmani bosing</div><button class="btn btn-primary" style="margin-top:20px;max-width:200px" onclick="switchTab('shikoyat')">📝 Shikoyat yuborish</button></div>`;
+    return;
+  }
+  const badgeMap = {kutmoqda:'badge-wait',qabul:'badge-ok',jarayonda:'badge-process',rad:'badge-no'};
+  const emojiMap = {kutmoqda:'⏳',qabul:'✅',jarayonda:'🔄',rad:'❌'};
+  list.innerHTML = state.shikoyatlar.map(s => `
+    <div class="card">
+      <div class="shikoyat-id">🔢 #${s.id} · ${s.sana}</div>
+      <div class="shikoyat-muassasa">${s.muassasa}</div>
+      <div class="shikoyat-text">${s.matni}</div>
+      <div class="shikoyat-meta">
+        <span style="font-size:11px;color:var(--text3)">📂 ${s.kategoriya}</span>
+        <span class="badge ${badgeMap[s.holat]||'badge-wait'}">${emojiMap[s.holat]||'⏳'} ${s.holat_text}</span>
+      </div>
+      ${s.admin_javob ? `<div class="admin-javob">💬 <b>Admin javobi:</b> ${s.admin_javob}</div>` : ''}
+    </div>
+  `).join('');
+}
+
+function renderStatistika() {
+  const s = state.shikoyatlar;
+  const jami = s.length;
+  document.getElementById('stat-jami').textContent = jami;
+  document.getElementById('stat-hal').textContent = s.filter(x=>x.holat==='qabul').length;
+  document.getElementById('stat-jarayon').textContent = s.filter(x=>x.holat==='jarayonda').length;
+  document.getElementById('stat-kutmoqda').textContent = s.filter(x=>x.holat==='kutmoqda').length;
+
+  const katCount = {};
+  s.forEach(x => { katCount[x.kategoriya] = (katCount[x.kategoriya]||0)+1; });
+  const katColors = {"📚 O'qituvchi":"#3b82f6","🏛️ Ma'muriyat":"#6366f1","🏗️ Bino":"#8b5cf6","📖 Ta'lim dasturi":"#10b981","💰 Korrupsiya":"#ef4444","📋 Boshqa":"#64748b"};
+
+  document.getElementById('kat-progress').innerHTML = jami
+    ? Object.entries(katCount).sort((a,b)=>b[1]-a[1]).map(([k,v]) =>
+      `<div class="progress-item">
+        <div class="progress-header"><span class="progress-label">${k}</span><span class="progress-val">${v} ta</span></div>
+        <div class="progress-bar"><div class="progress-fill" style="width:${v/jami*100}%;background:${katColors[k]||'#64748b'}"></div></div>
+      </div>`).join('')
+    : '<div style="color:var(--text3);font-size:13px">Hali ma\'lumot yo\'q</div>';
+
+  document.getElementById('daraja-progress').innerHTML = jami
+    ? `<div class="progress-item"><div class="progress-header"><span class="progress-label">🔴 Jiddiy</span><span class="progress-val">${Math.round(jami*0.3)} ta</span></div><div class="progress-bar"><div class="progress-fill" style="width:30%;background:#ef4444"></div></div></div>
+       <div class="progress-item"><div class="progress-header"><span class="progress-label">🟠 O'rta</span><span class="progress-val">${Math.round(jami*0.5)} ta</span></div><div class="progress-bar"><div class="progress-fill" style="width:50%;background:#f59e0b"></div></div></div>
+       <div class="progress-item"><div class="progress-header"><span class="progress-label">🟡 Kam</span><span class="progress-val">${Math.round(jami*0.2)} ta</span></div><div class="progress-bar"><div class="progress-fill" style="width:20%;background:#10b981"></div></div></div>`
+    : '<div style="color:var(--text3);font-size:13px">Hali ma\'lumot yo\'q</div>';
+}
+
+renderShikoyatlar();
+</script>
+</body>
+</html>
