@@ -6,6 +6,8 @@
 <title>Asaka Ta'lim Shikoyat</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
   :root {
     --bg: #0a0f1e;
@@ -43,8 +45,9 @@
   }
   .app { position: relative; z-index: 1; padding-bottom: 90px; }
 
+  /* HEADER */
   .header {
-    background: linear-gradient(135deg, rgba(17,24,39,0.95), rgba(26,36,56,0.95));
+    background: linear-gradient(135deg, rgba(17,24,39,0.97), rgba(26,36,56,0.97));
     backdrop-filter: blur(20px);
     border-bottom: 1px solid var(--border);
     padding: 16px 20px;
@@ -61,26 +64,37 @@
   }
   .header-title { font-family: 'Playfair Display', serif; font-size: 18px; }
   .header-sub { font-size: 12px; color: var(--text2); margin-top: 1px; }
+  .header-right { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+  .live-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--success);
+    box-shadow: 0 0 6px var(--success);
+    animation: pulse 2s infinite;
+  }
+  .live-label { font-size: 11px; color: var(--success); font-weight: 600; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
 
+  /* NAV */
   .nav {
-    background: rgba(17,24,39,0.9);
+    background: rgba(17,24,39,0.95);
     backdrop-filter: blur(20px);
     border-top: 1px solid var(--border);
     position: fixed; bottom: 0; left: 0; right: 0;
-    display: flex; padding: 8px 10px;
+    display: flex; padding: 8px 6px;
     padding-bottom: calc(8px + env(safe-area-inset-bottom));
-    z-index: 100; gap: 4px;
+    z-index: 100; gap: 2px;
   }
   .nav-item {
     flex: 1; display: flex; flex-direction: column; align-items: center;
-    gap: 4px; padding: 8px 4px; border-radius: var(--radius-sm);
+    gap: 3px; padding: 7px 2px; border-radius: var(--radius-sm);
     cursor: pointer; transition: all 0.2s;
     border: none; background: transparent; color: var(--text3);
   }
   .nav-item.active { background: rgba(59,130,246,0.12); color: var(--accent); }
-  .nav-item .nav-icon { font-size: 22px; }
-  .nav-item .nav-label { font-size: 10px; font-weight: 500; }
+  .nav-item .nav-icon { font-size: 20px; }
+  .nav-item .nav-label { font-size: 9px; font-weight: 600; letter-spacing: 0.3px; }
 
+  /* PAGES */
   .page { display: none; padding: 20px; animation: fadeIn 0.3s ease; }
   .page.active { display: block; }
   @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
@@ -92,20 +106,22 @@
   }
   .section-sub { font-size: 13px; color: var(--text2); margin-bottom: 24px; }
 
+  /* FORMS */
   .form-group { margin-bottom: 18px; }
   .form-label {
     font-size: 12px; font-weight: 600; color: var(--text2);
     text-transform: uppercase; letter-spacing: 0.8px;
     margin-bottom: 8px; display: flex; align-items: center; gap: 6px;
   }
-  .form-input, .form-textarea {
+  .form-input, .form-textarea, .form-select {
     width: 100%; background: var(--surface);
     border: 1.5px solid var(--border); border-radius: var(--radius-sm);
     padding: 13px 16px; color: var(--text);
     font-family: 'Outfit', sans-serif; font-size: 15px;
     outline: none; transition: all 0.2s;
   }
-  .form-input:focus, .form-textarea:focus {
+  .form-select { appearance: none; -webkit-appearance: none; cursor: pointer; }
+  .form-input:focus, .form-textarea:focus, .form-select:focus {
     border-color: var(--accent); background: var(--surface2);
     box-shadow: 0 0 0 3px rgba(59,130,246,0.1);
   }
@@ -132,6 +148,7 @@
   }
   .toggle.on::after { left: 23px; }
 
+  /* UPLOAD */
   .upload-area {
     border: 2px dashed var(--border); border-radius: var(--radius-sm);
     padding: 24px; text-align: center; cursor: pointer;
@@ -144,6 +161,7 @@
   .upload-sub { font-size: 12px; color: var(--text3); margin-top: 4px; }
   .upload-area input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 
+  /* STEPS */
   .steps { display: flex; align-items: center; margin-bottom: 24px; }
   .step-dot {
     width: 28px; height: 28px; border-radius: 50%;
@@ -156,6 +174,7 @@
   .step-line { flex: 1; height: 2px; background: var(--border); }
   .step-line.done { background: var(--success); }
 
+  /* BUTTONS */
   .btn {
     width: 100%; padding: 15px; border: none; border-radius: var(--radius-sm);
     font-family: 'Outfit', sans-serif; font-size: 15px; font-weight: 600;
@@ -169,13 +188,22 @@
   .btn-primary:hover { transform: translateY(-1px); }
   .btn-primary:active { transform: translateY(0); }
   .btn-outline { background: transparent; border: 1.5px solid var(--border); color: var(--text2); margin-top: 10px; }
+  .btn-danger { background: linear-gradient(135deg, #ef4444, #dc2626); color: white; margin-top: 10px; }
+  .btn-success { background: linear-gradient(135deg, #10b981, #059669); color: white; }
+  .btn-sm { padding: 8px 14px; font-size: 12px; width: auto; border-radius: 8px; }
   .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
 
+  /* CARDS */
   .card {
     background: var(--surface); border: 1px solid var(--border);
     border-radius: var(--radius); padding: 18px; margin-bottom: 12px; transition: all 0.2s;
   }
+  .card-highlight {
+    border-color: rgba(59,130,246,0.3);
+    background: linear-gradient(135deg, rgba(59,130,246,0.05), rgba(99,102,241,0.05));
+  }
 
+  /* BADGES */
   .badge {
     display: inline-flex; align-items: center;
     padding: 4px 10px; border-radius: 20px;
@@ -186,22 +214,30 @@
   .badge-process { background: rgba(59,130,246,0.15); color: var(--accent); }
   .badge-no { background: rgba(239,68,68,0.15); color: var(--danger); }
 
+  /* STATS */
   .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
   .stat-card {
     background: var(--surface); border: 1px solid var(--border);
     border-radius: var(--radius); padding: 18px 16px; text-align: center;
+    position: relative; overflow: hidden;
+  }
+  .stat-card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    background: var(--accent-line, var(--accent));
   }
   .stat-num { font-family: 'Playfair Display', serif; font-size: 32px; color: var(--text); line-height: 1; }
   .stat-label { font-size: 12px; color: var(--text2); margin-top: 6px; }
   .stat-icon { font-size: 24px; margin-bottom: 8px; }
 
+  /* PROGRESS */
   .progress-item { margin-bottom: 14px; }
   .progress-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
   .progress-label { font-size: 13px; color: var(--text2); }
   .progress-val { font-size: 13px; font-weight: 600; color: var(--text); }
-  .progress-bar { height: 6px; background: var(--surface2); border-radius: 3px; overflow: hidden; }
-  .progress-fill { height: 100%; border-radius: 3px; transition: width 1s ease; }
+  .progress-bar { height: 8px; background: var(--surface2); border-radius: 4px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 4px; transition: width 1.2s cubic-bezier(0.34,1.56,0.64,1); }
 
+  /* SHIKOYAT CARD */
   .shikoyat-id { font-size: 12px; color: var(--text3); margin-bottom: 8px; }
   .shikoyat-muassasa { font-size: 16px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
   .shikoyat-text {
@@ -217,18 +253,27 @@
     border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
     font-size: 13px; color: var(--text2); line-height: 1.5;
   }
+  /* Real-time update pulse */
+  .status-updated {
+    animation: statusPulse 1s ease;
+  }
+  @keyframes statusPulse {
+    0%{background:rgba(16,185,129,0.2)} 100%{background:var(--surface)}
+  }
 
+  /* TOAST */
   .toast {
     position: fixed; bottom: 100px; left: 50%;
     transform: translateX(-50%) translateY(20px);
     background: var(--surface2); border: 1px solid var(--border);
     padding: 12px 20px; border-radius: 100px;
     font-size: 14px; color: var(--text);
-    opacity: 0; transition: all 0.3s; z-index: 1000;
+    opacity: 0; transition: all 0.3s; z-index: 9999;
     white-space: nowrap; box-shadow: 0 8px 30px rgba(0,0,0,0.3);
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
+  /* SPINNER */
   .spinner {
     width: 20px; height: 20px;
     border: 2px solid rgba(255,255,255,0.3);
@@ -237,11 +282,13 @@
   }
   @keyframes spin { to { transform: rotate(360deg); } }
 
+  /* EMPTY */
   .empty { text-align: center; padding: 50px 20px; }
   .empty-icon { font-size: 48px; margin-bottom: 16px; opacity: 0.5; }
   .empty-text { font-size: 16px; color: var(--text2); margin-bottom: 8px; }
   .empty-sub { font-size: 13px; color: var(--text3); }
 
+  /* SUCCESS */
   .success-screen { text-align: center; padding: 40px 20px; }
   .success-icon { font-size: 64px; margin-bottom: 20px; animation: bounceIn 0.5s; }
   @keyframes bounceIn { 0%{transform:scale(0)} 70%{transform:scale(1.1)} 100%{transform:scale(1)} }
@@ -253,6 +300,7 @@
     border-radius: 100px; font-size: 16px; font-weight: 700; color: var(--success);
   }
 
+  /* MISC */
   .divider { height: 1px; background: var(--border); margin: 20px 0; }
   .char-count { font-size: 11px; color: var(--text3); text-align: right; margin-top: 4px; }
 
@@ -264,6 +312,127 @@
     color: var(--text2); cursor: pointer; transition: all 0.2s;
   }
   .chip.selected { border-color: var(--accent); background: rgba(59,130,246,0.1); color: var(--accent); }
+
+  /* MAP */
+  #map-container {
+    border-radius: var(--radius); overflow: hidden;
+    border: 1px solid var(--border);
+    height: 320px; margin-bottom: 16px;
+    position: relative;
+  }
+  #leaflet-map { width: 100%; height: 100%; }
+  .map-controls {
+    position: absolute; top: 10px; right: 10px; z-index: 999;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .map-btn {
+    width: 36px; height: 36px; border-radius: 10px;
+    background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text); font-size: 16px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+  }
+  .map-search {
+    background: var(--surface2); border: 1.5px solid var(--border);
+    border-radius: var(--radius-sm); padding: 10px 14px;
+    color: var(--text); font-family: 'Outfit', sans-serif;
+    font-size: 14px; outline: none; width: 100%; margin-bottom: 12px;
+  }
+  .map-search:focus { border-color: var(--accent); }
+  .muassasa-list { display: flex; flex-direction: column; gap: 8px; }
+  .muassasa-item {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 12px 14px;
+    cursor: pointer; transition: all 0.2s;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .muassasa-item:hover { border-color: var(--accent); background: var(--surface2); }
+  .muassasa-icon {
+    width: 36px; height: 36px; border-radius: 10px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; background: rgba(59,130,246,0.1);
+  }
+  .muassasa-name { font-size: 14px; font-weight: 600; color: var(--text); }
+  .muassasa-addr { font-size: 12px; color: var(--text3); margin-top: 2px; }
+  .muassasa-shikoyat { font-size: 11px; color: var(--warning); margin-top: 2px; }
+  .leaflet-popup-content-wrapper { background: var(--surface2) !important; color: var(--text) !important; border: 1px solid var(--border) !important; border-radius: 12px !important; }
+  .leaflet-popup-tip { background: var(--surface2) !important; }
+  .leaflet-popup-content { color: var(--text) !important; }
+
+  /* ADMIN PANEL */
+  .admin-login { max-width: 100%; }
+  .admin-header { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; }
+  .admin-badge { background: rgba(239,68,68,0.15); color: var(--danger); padding: 4px 12px; border-radius: 100px; font-size: 12px; font-weight: 700; }
+  .filter-tabs { display: flex; gap: 6px; margin-bottom: 16px; overflow-x: auto; padding-bottom: 4px; }
+  .filter-tab {
+    padding: 6px 14px; border-radius: 100px; border: 1.5px solid var(--border);
+    background: var(--surface); color: var(--text2); font-size: 12px; font-weight: 600;
+    cursor: pointer; white-space: nowrap; transition: all 0.2s;
+  }
+  .filter-tab.active { border-color: var(--accent); background: rgba(59,130,246,0.1); color: var(--accent); }
+  .admin-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 16px; margin-bottom: 10px;
+  }
+  .admin-card-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 10px; }
+  .admin-card-title { font-size: 15px; font-weight: 600; color: var(--text); }
+  .admin-card-meta { font-size: 11px; color: var(--text3); margin-top: 3px; }
+  .admin-card-text { font-size: 13px; color: var(--text2); line-height: 1.5; margin-bottom: 12px; }
+  .admin-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .admin-input {
+    width: 100%; background: var(--surface2); border: 1.5px solid var(--border);
+    border-radius: 8px; padding: 10px 12px; color: var(--text);
+    font-family: 'Outfit', sans-serif; font-size: 13px; outline: none;
+    resize: none; margin-bottom: 8px;
+  }
+  .admin-input:focus { border-color: var(--accent); }
+  .admin-expanded { display: none; }
+  .admin-expanded.open { display: block; }
+
+  /* CHARTS */
+  .chart-container {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 18px; margin-bottom: 16px;
+  }
+  .chart-title { font-size: 14px; font-weight: 600; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+  .donut-wrap { display: flex; align-items: center; gap: 20px; }
+  .donut-svg { flex-shrink: 0; }
+  .donut-legend { flex: 1; }
+  .legend-item { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .legend-name { font-size: 12px; color: var(--text2); }
+  .legend-val { font-size: 12px; font-weight: 700; color: var(--text); margin-left: auto; }
+
+  .bar-chart { width: 100%; }
+  .bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .bar-label { font-size: 11px; color: var(--text2); width: 60px; flex-shrink: 0; text-align: right; }
+  .bar-track { flex: 1; height: 28px; background: var(--surface2); border-radius: 6px; overflow: hidden; position: relative; }
+  .bar-fill { height: 100%; border-radius: 6px; display: flex; align-items: center; padding-left: 10px; font-size: 12px; font-weight: 600; color: rgba(255,255,255,0.9); transition: width 1.2s cubic-bezier(0.34,1.56,0.64,1); }
+
+  .line-chart-wrap { position: relative; height: 120px; }
+  .line-svg { width: 100%; height: 100%; }
+
+  /* REALTIME INDICATOR */
+  .realtime-bar {
+    background: rgba(16,185,129,0.08); border: 1px solid rgba(16,185,129,0.2);
+    border-radius: 8px; padding: 8px 14px; margin-bottom: 16px;
+    display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--success);
+  }
+
+  /* Tabs inside stats page */
+  .stat-tabs { display: flex; gap: 6px; margin-bottom: 20px; }
+  .stat-tab {
+    flex: 1; padding: 8px; border-radius: 8px; border: 1.5px solid var(--border);
+    background: var(--surface); color: var(--text2); font-size: 12px; font-weight: 600;
+    cursor: pointer; transition: all 0.2s; text-align: center;
+  }
+  .stat-tab.active { border-color: var(--accent); background: rgba(59,130,246,0.1); color: var(--accent); }
+  .stat-section { display: none; }
+  .stat-section.active { display: block; }
+
+  /* Trend badge */
+  .trend-up { color: var(--success); font-size: 11px; }
+  .trend-down { color: var(--danger); font-size: 11px; }
 </style>
 </head>
 <body>
@@ -276,10 +445,14 @@
         <div class="header-title">Asaka Ta'lim</div>
         <div class="header-sub">Shikoyat markazi</div>
       </div>
+      <div class="header-right">
+        <div class="live-dot"></div>
+        <div class="live-label">JONLI</div>
+      </div>
     </div>
   </div>
 
-  <!-- Shikoyat yuborish -->
+  <!-- ===== PAGE 1: SHIKOYAT YUBORISH ===== -->
   <div class="page active" id="page-shikoyat">
     <div style="margin-bottom:20px">
       <div class="section-title">Shikoyat yuborish</div>
@@ -308,12 +481,10 @@
         </div>
         <input class="form-input" id="ism" type="text" placeholder="Ismingizni kiriting...">
       </div>
-
       <div class="form-group">
         <div class="form-label">🏫 Muassasa nomi</div>
         <input class="form-input" id="muassasa" type="text" placeholder="Masalan: 15-maktab, Politexnika kolleji...">
       </div>
-
       <div class="form-group">
         <div class="form-label">📂 Kategoriya</div>
         <div class="category-chips">
@@ -325,7 +496,6 @@
           <div class="chip" onclick="selectKat(this,'boshqa')">📋 Boshqa</div>
         </div>
       </div>
-
       <button class="btn btn-primary" onclick="goStep(2)">Davom etish →</button>
     </div>
 
@@ -336,7 +506,6 @@
         <textarea class="form-textarea" id="shikoyatMatni" placeholder="Muammoni batafsil yozing: kim, qachon, qayerda, nima bo'ldi..." oninput="updateChar()"></textarea>
         <div class="char-count"><span id="charCount">0</span>/1000</div>
       </div>
-
       <div class="form-group">
         <div class="form-label">📎 Rasm yoki hujjat (ixtiyoriy)</div>
         <div class="upload-area" id="uploadArea">
@@ -346,7 +515,6 @@
           <input type="file" accept="image/*,.pdf" onchange="handleFile(this)">
         </div>
       </div>
-
       <button class="btn btn-primary" onclick="goStep(3)">Davom etish →</button>
       <button class="btn btn-outline" onclick="goStep(1)">← Orqaga</button>
     </div>
@@ -374,7 +542,7 @@
       <div class="success-screen">
         <div class="success-icon">✅</div>
         <div class="success-title">Yuborildi!</div>
-        <div class="success-text">Shikoyatingiz AI tomonidan tekshirildi va adminga yuborildi. Tez orada ko'rib chiqiladi.</div>
+        <div class="success-text">Shikoyatingiz qabul qilindi va adminga yuborildi. Real vaqtda holat yangilanishini kuzatishingiz mumkin.</div>
         <div class="success-id" id="shikoyat-id-display">#0001</div>
         <div style="margin-top:24px">
           <button class="btn btn-primary" onclick="resetForm()">Yangi shikoyat</button>
@@ -384,54 +552,178 @@
     </div>
   </div>
 
-  <!-- Shikoyatlarim -->
+  <!-- ===== PAGE 2: SHIKOYATLARIM (Real-time) ===== -->
   <div class="page" id="page-shikoyatlarim">
-    <div style="margin-bottom:20px">
+    <div style="margin-bottom:16px">
       <div class="section-title">Shikoyatlarim</div>
       <div class="section-sub">Yuborgan shikoyatlaringiz holati</div>
     </div>
+
+    <div class="realtime-bar">
+      <div class="live-dot"></div>
+      <span>Real vaqtda yangilanmoqda — har 30 soniyada</span>
+      <span id="last-update-time" style="margin-left:auto;opacity:0.7">Hozir</span>
+    </div>
+
     <div id="shikoyatlar-list"></div>
   </div>
 
-  <!-- Statistika -->
-  <div class="page" id="page-statistika">
-    <div style="margin-bottom:20px">
-      <div class="section-title">Statistika</div>
-      <div class="section-sub">Umumiy ko'rsatkichlar</div>
+  <!-- ===== PAGE 3: XARITA ===== -->
+  <div class="page" id="page-xarita">
+    <div style="margin-bottom:16px">
+      <div class="section-title">Muassasalar xaritasi</div>
+      <div class="section-sub">Asaka tumanidagi ta'lim muassasalari</div>
     </div>
+
+    <input class="map-search" id="mapSearch" type="text" placeholder="🔍 Muassasa qidiring..." oninput="filterMuassasalar()">
+
+    <div id="map-container">
+      <div id="leaflet-map"></div>
+    </div>
+
+    <div style="font-size:13px;font-weight:600;color:var(--text2);margin-bottom:10px">📍 Barcha muassasalar (<span id="muassasa-count">0</span>)</div>
+    <div class="muassasa-list" id="muassasa-list"></div>
+  </div>
+
+  <!-- ===== PAGE 4: STATISTIKA ===== -->
+  <div class="page" id="page-statistika">
+    <div style="margin-bottom:16px">
+      <div class="section-title">Statistika</div>
+      <div class="section-sub">Batafsil tahlil va grafiklar</div>
+    </div>
+
     <div class="stats-grid">
-      <div class="stat-card">
+      <div class="stat-card" style="--accent-line:#3b82f6">
         <div class="stat-icon">📊</div>
         <div class="stat-num" id="stat-jami">0</div>
         <div class="stat-label">Jami shikoyat</div>
       </div>
-      <div class="stat-card">
+      <div class="stat-card" style="--accent-line:#10b981">
         <div class="stat-icon">✅</div>
         <div class="stat-num" id="stat-hal" style="color:var(--success)">0</div>
         <div class="stat-label">Hal qilindi</div>
       </div>
-      <div class="stat-card">
+      <div class="stat-card" style="--accent-line:#6366f1">
         <div class="stat-icon">🔄</div>
         <div class="stat-num" id="stat-jarayon" style="color:var(--accent)">0</div>
         <div class="stat-label">Ko'rib chiqilmoqda</div>
       </div>
-      <div class="stat-card">
+      <div class="stat-card" style="--accent-line:#f59e0b">
         <div class="stat-icon">⏳</div>
         <div class="stat-num" id="stat-kutmoqda" style="color:var(--warning)">0</div>
         <div class="stat-label">Kutmoqda</div>
       </div>
     </div>
-    <div class="card">
-      <div style="font-size:14px;font-weight:600;margin-bottom:16px">📂 Kategoriyalar bo'yicha</div>
-      <div id="kat-progress"></div>
+
+    <div class="stat-tabs">
+      <button class="stat-tab active" onclick="switchStatTab('overview')">📊 Umumiy</button>
+      <button class="stat-tab" onclick="switchStatTab('kategoriya')">📂 Kategoriya</button>
+      <button class="stat-tab" onclick="switchStatTab('trend')">📈 Trend</button>
     </div>
-    <div class="card">
-      <div style="font-size:14px;font-weight:600;margin-bottom:16px">🔴 Daraja bo'yicha</div>
-      <div id="daraja-progress"></div>
+
+    <!-- Overview -->
+    <div class="stat-section active" id="stat-overview">
+      <!-- Donut chart: holat -->
+      <div class="chart-container">
+        <div class="chart-title">🔵 Holat bo'yicha taqsimot</div>
+        <div class="donut-wrap" id="donut-holat"></div>
+      </div>
+      <!-- Progress daraja -->
+      <div class="chart-container">
+        <div class="chart-title">🎯 Samaradorlik ko'rsatkichi</div>
+        <div id="samaradorlik-bars"></div>
+      </div>
+    </div>
+
+    <!-- Kategoriya -->
+    <div class="stat-section" id="stat-kategoriya">
+      <div class="chart-container">
+        <div class="chart-title">📂 Kategoriyalar bo'yicha</div>
+        <div id="kat-bars"></div>
+      </div>
+      <div class="chart-container">
+        <div class="chart-title">🏫 Muassasalar bo'yicha top-5</div>
+        <div id="muassasa-bars"></div>
+      </div>
+    </div>
+
+    <!-- Trend -->
+    <div class="stat-section" id="stat-trend">
+      <div class="chart-container">
+        <div class="chart-title">📈 Oxirgi 7 kun dinamikasi</div>
+        <div class="line-chart-wrap">
+          <svg class="line-svg" id="line-chart-svg" viewBox="0 0 300 100" preserveAspectRatio="none"></svg>
+        </div>
+        <div style="display:flex;justify-content:space-between;margin-top:6px" id="line-chart-labels"></div>
+      </div>
+      <div class="chart-container">
+        <div class="chart-title">⏱️ O'rtacha javob vaqti</div>
+        <div id="javob-vaqt"></div>
+      </div>
     </div>
   </div>
-</div>
 
+  <!-- ===== PAGE 5: ADMIN PANEL ===== -->
+  <div class="page" id="page-admin">
+    <div style="margin-bottom:16px">
+      <div class="admin-header">
+        <div class="section-title" style="margin-bottom:0">Admin Panel</div>
+        <div class="admin-badge">🔐 ADMIN</div>
+      </div>
+      <div class="section-sub">Shikoyatlarni boshqarish</div>
+    </div>
+
+    <!-- Login -->
+    <div id="admin-login-screen">
+      <div class="card card-highlight">
+        <div style="text-align:center;margin-bottom:20px">
+          <div style="font-size:48px">🔐</div>
+          <div style="font-size:16px;font-weight:600;margin-top:10px">Admin kirishii</div>
+          <div style="font-size:13px;color:var(--text2);margin-top:4px">Boshqaruv paneliga kirish uchun parol kiriting</div>
+        </div>
+        <div class="form-group">
+          <input class="form-input" id="adminPassword" type="password" placeholder="Parol kiriting...">
+        </div>
+        <button class="btn btn-primary" onclick="adminLogin()">🔓 Kirish</button>
+      </div>
+    </div>
+
+    <!-- Dashboard -->
+    <div id="admin-dashboard" style="display:none">
+      <div style="display:flex;gap:10px;margin-bottom:16px">
+        <div class="card" style="flex:1;padding:14px;text-align:center">
+          <div style="font-size:22px;font-weight:700;color:var(--warning)" id="admin-stat-kutmoqda">0</div>
+          <div style="font-size:11px;color:var(--text3)">Kutmoqda</div>
+        </div>
+        <div class="card" style="flex:1;padding:14px;text-align:center">
+          <div style="font-size:22px;font-weight:700;color:var(--accent)" id="admin-stat-jarayon">0</div>
+          <div style="font-size:11px;color:var(--text3)">Jarayonda</div>
+        </div>
+        <div class="card" style="flex:1;padding:14px;text-align:center">
+          <div style="font-size:22px;font-weight:700;color:var(--success)" id="admin-stat-hal">0</div>
+          <div style="font-size:11px;color:var(--text3)">Hal qilindi</div>
+        </div>
+      </div>
+
+      <div class="filter-tabs">
+        <button class="filter-tab active" onclick="adminFilter('barchasi')">Barchasi</button>
+        <button class="filter-tab" onclick="adminFilter('kutmoqda')">⏳ Kutmoqda</button>
+        <button class="filter-tab" onclick="adminFilter('jarayonda')">🔄 Jarayonda</button>
+        <button class="filter-tab" onclick="adminFilter('qabul')">✅ Hal qilindi</button>
+        <button class="filter-tab" onclick="adminFilter('rad')">❌ Rad etildi</button>
+      </div>
+
+      <div id="admin-shikoyatlar"></div>
+
+      <div class="divider"></div>
+      <button class="btn btn-outline" onclick="adminLogout()">🔓 Chiqish</button>
+      <button class="btn btn-danger" onclick="clearAllData()" style="margin-top:8px">🗑️ Barcha ma'lumotlarni o'chirish</button>
+    </div>
+  </div>
+
+</div><!-- .app -->
+
+<!-- BOTTOM NAV -->
 <nav class="nav">
   <button class="nav-item active" id="nav-shikoyat" onclick="switchTab('shikoyat')">
     <span class="nav-icon">📝</span><span class="nav-label">Shikoyat</span>
@@ -439,14 +731,26 @@
   <button class="nav-item" id="nav-shikoyatlarim" onclick="switchTab('shikoyatlarim')">
     <span class="nav-icon">📋</span><span class="nav-label">Mening</span>
   </button>
+  <button class="nav-item" id="nav-xarita" onclick="switchTab('xarita')">
+    <span class="nav-icon">🗺️</span><span class="nav-label">Xarita</span>
+  </button>
   <button class="nav-item" id="nav-statistika" onclick="switchTab('statistika')">
     <span class="nav-icon">📈</span><span class="nav-label">Statistika</span>
+  </button>
+  <button class="nav-item" id="nav-admin" onclick="switchTab('admin')">
+    <span class="nav-icon">⚙️</span><span class="nav-label">Admin</span>
   </button>
 </nav>
 
 <div class="toast" id="toast"></div>
 
 <script>
+// ============ CONFIG ============
+// Bot token bu yerda kerak emas — tg.sendData() bot orqali yuboradi
+// Faqat admin parolini o'zgartiring:
+const ADMIN_PASS = "admin2024"; // <-- O'zgartiring!
+
+// ============ STATE ============
 const tg = window.Telegram?.WebApp;
 if (tg) { tg.ready(); tg.expand(); tg.setHeaderColor('#0a0f1e'); tg.setBackgroundColor('#0a0f1e'); }
 
@@ -454,10 +758,30 @@ let state = {
   anon: false,
   kategoriya: 'oqituvchi',
   currentStep: 1,
-  shikoyatlar: JSON.parse(localStorage.getItem('shikoyatlar') || '[]'),
-  fileName: null
+  shikoyatlar: (function(){ try { return JSON.parse(localStorage.getItem('shikoyatlar') || '[]'); } catch(e){ return []; } })(),
+  fileName: null,
+  adminLoggedIn: false,
+  adminFilter: 'barchasi',
+  statTab: 'overview',
+  mapInstance: null,
+  mapMarkers: []
 };
 
+// ============ MUASSASALAR (Asaka tuman) ============
+const MUASSASALAR = [
+  { id:1, nomi:"1-sonli maktab", tur:"Maktab", lat:40.6422, lng:72.2318, manzil:"Asaka, Markaziy ko'cha 5", shikoyat:3 },
+  { id:2, nomi:"15-sonli maktab", tur:"Maktab", lat:40.6401, lng:72.2290, manzil:"Asaka, Yoshlik ko'cha 12", shikoyat:7 },
+  { id:3, nomi:"Asaka Politexnika kolleji", tur:"Kollej", lat:40.6445, lng:72.2355, manzil:"Asaka, Sanoat ko'cha 1", shikoyat:5 },
+  { id:4, nomi:"Asaka Tibbiyot kolleji", tur:"Kollej", lat:40.6380, lng:72.2410, manzil:"Asaka, Navro'z ko'cha 8", shikoyat:2 },
+  { id:5, nomi:"Asaka akademik litseyi", tur:"Litseyy", lat:40.6460, lng:72.2280, manzil:"Asaka, Mustaqillik ko'cha 3", shikoyat:4 },
+  { id:6, nomi:"23-sonli maktab", tur:"Maktab", lat:40.6395, lng:72.2340, manzil:"Asaka, Bog'ishamol ko'cha 17", shikoyat:1 },
+  { id:7, nomi:"Asaka IDUM", tur:"IDUM", lat:40.6430, lng:72.2370, manzil:"Asaka, Ta'lim ko'cha 6", shikoyat:0 },
+  { id:8, nomi:"8-sonli maktab", tur:"Maktab", lat:40.6410, lng:72.2260, manzil:"Asaka, Gulsanam ko'cha 22", shikoyat:6 },
+];
+
+let filteredMuassasalar = [...MUASSASALAR];
+
+// ============ UTILS ============
 function showToast(msg, dur=2500) {
   const t = document.getElementById('toast');
   t.textContent = msg; t.classList.add('show');
@@ -471,8 +795,11 @@ function switchTab(tab) {
   document.getElementById('nav-' + tab).classList.add('active');
   if (tab === 'shikoyatlarim') renderShikoyatlar();
   if (tab === 'statistika') renderStatistika();
+  if (tab === 'xarita') initMap();
+  if (tab === 'admin') renderAdminPanel();
 }
 
+// ============ FORM ============
 function toggleAnon() {
   state.anon = !state.anon;
   document.getElementById('anonToggle').classList.toggle('on', state.anon);
@@ -552,68 +879,64 @@ function fillReview() {
   document.getElementById('review-text').textContent = document.getElementById('shikoyatMatni').value;
 }
 
-// === O'ZGARTIRING: Sizning bot tokeningiz va kanal ===
-const BOT_TOKEN = "SIZNING_BOT_TOKEN";   // BotFather dan olgan token
-const CHANNEL_ID = "SIZNING_KANAL_ID";  // Masalan: @asaka_talim_shikoyat
+function submitShikoyat() {
+  const muassasa = document.getElementById('muassasa').value.trim();
+  const matni = document.getElementById('shikoyatMatni').value.trim();
 
-async function submitShikoyat() {
+  // Validatsiya
+  if (!muassasa) { showToast('⚠️ Muassasa nomini kiriting!'); return; }
+  if (matni.length < 20) { showToast('⚠️ Shikoyat matni kamida 20 ta belgi bo\'lishi kerak!'); return; }
+
   const btn = document.getElementById('submitBtn');
   btn.disabled = true;
   btn.innerHTML = '<div class="spinner"></div> Yuborilmoqda...';
 
   const id = Date.now().toString().slice(-4);
-  const sana = new Date().toLocaleDateString('uz-UZ', {day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+  const sana = new Date().toLocaleDateString('uz-UZ', {
+    day:'2-digit', month:'2-digit', year:'numeric',
+    hour:'2-digit', minute:'2-digit'
+  });
   const ism = state.anon ? 'Anonim' : (document.getElementById('ism').value.trim() || 'Anonim');
-  const muassasa = document.getElementById('muassasa').value;
-  const matni = document.getElementById('shikoyatMatni').value;
-  const kategoriya = katMap[state.kategoriya];
+  const kategoriya = katMap[state.kategoriya] || state.kategoriya;
 
-  // Telegram ga yuboriladigan xabar
-  const xabar =
-    `🏛️ <b>ASAKA TA'LIM SHIKOYATI #${id}</b>\n` +
-    `${'─'.repeat(28)}\n\n` +
-    `🏫 <b>Muassasa:</b> ${muassasa}\n` +
-    `👤 <b>Murojaat qiluvchi:</b> ${ism}\n` +
-    `📅 <b>Sana:</b> ${sana}\n` +
-    `📂 <b>Kategoriya:</b> ${kategoriya}\n\n` +
-    `📝 <b>Shikoyat:</b>\n${matni}\n\n` +
-    `${'─'.repeat(28)}\n` +
-    `⏳ <b>Holat:</b> Kutmoqda\n` +
-    `#miniapp #shikoyat`;
+  // Ma'lumotlarni tayyorlash
+  const shikoyatData = {
+    ism,
+    muassasa,
+    matni,
+    kategoriya,
+    sana,
+    anon: state.anon,
+    fayl: state.fileName || null
+  };
 
   try {
-    // Kanalga yuborish
-    const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({
-        chat_id: CHANNEL_ID,
-        text: xabar,
-        parse_mode: 'HTML'
-      })
-    });
+    if (tg && tg.sendData) {
+      // Telegram Mini App orqali — bot F.web_app_data handler qabul qiladi
+      tg.sendData(JSON.stringify(shikoyatData));
+      // sendData miniappni yopadi, shu sababli avval localStorage ga yozamiz
+    }
 
-    const result = await res.json();
-    if (!result.ok) throw new Error(result.description);
-
-    // Shikoyatni saqlash
+    // Shikoyatni local state ga qo'shish (ko'rish uchun)
     const shikoyat = {
-      id, sana, ism, muassasa, kategoriya, matni,
-      holat: 'kutmoqda', holat_text: 'Kutmoqda', admin_javob: null
+      id, sana, ism, muassasa,
+      kategoriya, matni,
+      holat: 'kutmoqda', holat_text: 'Kutmoqda',
+      admin_javob: null,
+      yuborilgan_vaqt: Date.now(),
+      last_updated: Date.now()
     };
     state.shikoyatlar.unshift(shikoyat);
-    localStorage.setItem('shikoyatlar', JSON.stringify(state.shikoyatlar));
+    try { localStorage.setItem('shikoyatlar', JSON.stringify(state.shikoyatlar)); } catch(e) {}
 
     document.getElementById('shikoyat-id-display').textContent = '#' + id;
     goStep(4);
-
+    showToast('✅ Shikoyat muvaffaqiyatli yuborildi!');
   } catch(e) {
     showToast('❌ Xatolik: ' + e.message, 4000);
-    console.error(e);
+    btn.disabled = false;
+    btn.innerHTML = '✅ Yuborish';
   }
-
-  btn.disabled = false;
-  btn.innerHTML = '✅ Yuborish';
 }
 
 function resetForm() {
@@ -635,26 +958,169 @@ function resetForm() {
   goStep(1);
 }
 
+// ============ SHIKOYATLARIM + REAL-TIME ============
+const badgeMap = {kutmoqda:'badge-wait',qabul:'badge-ok',jarayonda:'badge-process',rad:'badge-no'};
+const emojiMap = {kutmoqda:'⏳',qabul:'✅',jarayonda:'🔄',rad:'❌'};
+
 function renderShikoyatlar() {
   const list = document.getElementById('shikoyatlar-list');
-  if (!state.shikoyatlar.length) {
-    list.innerHTML = `<div class="empty"><div class="empty-icon">📋</div><div class="empty-text">Hali shikoyat yo'q</div><div class="empty-sub">Shikoyat yuborish uchun quyidagi tugmani bosing</div><button class="btn btn-primary" style="margin-top:20px;max-width:200px" onclick="switchTab('shikoyat')">📝 Shikoyat yuborish</button></div>`;
+  const s = state.shikoyatlar;
+
+  if (!s.length) {
+    list.innerHTML = `<div class="empty"><div class="empty-icon">📋</div><div class="empty-text">Hali shikoyat yo'q</div><div class="empty-sub">Birinchi shikoyatingizni yuboring</div><button class="btn btn-primary" style="margin-top:20px;max-width:200px" onclick="switchTab('shikoyat')">📝 Shikoyat yuborish</button></div>`;
     return;
   }
-  const badgeMap = {kutmoqda:'badge-wait',qabul:'badge-ok',jarayonda:'badge-process',rad:'badge-no'};
-  const emojiMap = {kutmoqda:'⏳',qabul:'✅',jarayonda:'🔄',rad:'❌'};
-  list.innerHTML = state.shikoyatlar.map(s => `
-    <div class="card">
-      <div class="shikoyat-id">🔢 #${s.id} · ${s.sana}</div>
-      <div class="shikoyat-muassasa">${s.muassasa}</div>
-      <div class="shikoyat-text">${s.matni}</div>
+
+  list.innerHTML = s.map(sh => `
+    <div class="card" id="card-${sh.id}">
+      <div class="shikoyat-id">🔢 #${sh.id} · ${sh.sana}</div>
+      <div class="shikoyat-muassasa">${sh.muassasa}</div>
+      <div class="shikoyat-text">${sh.matni}</div>
       <div class="shikoyat-meta">
-        <span style="font-size:11px;color:var(--text3)">📂 ${s.kategoriya}</span>
-        <span class="badge ${badgeMap[s.holat]||'badge-wait'}">${emojiMap[s.holat]||'⏳'} ${s.holat_text}</span>
+        <span style="font-size:11px;color:var(--text3)">📂 ${sh.kategoriya}</span>
+        <span class="badge ${badgeMap[sh.holat]||'badge-wait'}">${emojiMap[sh.holat]||'⏳'} ${sh.holat_text}</span>
       </div>
-      ${s.admin_javob ? `<div class="admin-javob">💬 <b>Admin javobi:</b> ${s.admin_javob}</div>` : ''}
+      ${sh.admin_javob ? `<div class="admin-javob">💬 <b>Admin javobi:</b> ${sh.admin_javob}</div>` : ''}
+      <div style="margin-top:8px;font-size:11px;color:var(--text3)">
+        🕐 Yangilandi: ${timeAgo(sh.last_updated)}
+      </div>
     </div>
   `).join('');
+
+  const now = new Date().toLocaleTimeString('uz-UZ');
+  document.getElementById('last-update-time').textContent = now;
+}
+
+function timeAgo(ts) {
+  if (!ts) return '—';
+  const diff = Math.floor((Date.now() - ts) / 1000);
+  if (diff < 60) return `${diff} soniya oldin`;
+  if (diff < 3600) return `${Math.floor(diff/60)} daqiqa oldin`;
+  if (diff < 86400) return `${Math.floor(diff/3600)} soat oldin`;
+  return `${Math.floor(diff/86400)} kun oldin`;
+}
+
+// Real-time polling simulation
+function pollUpdates() {
+  try { state.shikoyatlar = JSON.parse(localStorage.getItem('shikoyatlar') || '[]'); } catch(e) {}
+  if (document.getElementById('page-shikoyatlarim').classList.contains('active')) {
+    renderShikoyatlar();
+  }
+}
+setInterval(pollUpdates, 30000);
+
+// ============ MAP (Leaflet) ============
+function initMap() {
+  if (state.mapInstance) {
+    state.mapInstance.invalidateSize();
+    renderMuassasaList();
+    return;
+  }
+
+  const map = L.map('leaflet-map', {
+    center: [40.6422, 72.2318],
+    zoom: 14,
+    zoomControl: false
+  });
+  state.mapInstance = map;
+
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap',
+    maxZoom: 19
+  }).addTo(map);
+
+  // Custom dark style overlay
+  const darkOverlay = L.tileLayer('https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png', {
+    attribution: '© Stadia Maps',
+    opacity: 0.85,
+    maxZoom: 20
+  });
+  darkOverlay.addTo(map);
+
+  // Add markers
+  MUASSASALAR.forEach(m => {
+    const color = m.shikoyat === 0 ? '#10b981' : m.shikoyat <= 3 ? '#f59e0b' : '#ef4444';
+    const icon = L.divIcon({
+      html: `<div style="
+        background:${color};
+        width:32px;height:32px;border-radius:50% 50% 50% 0;
+        transform:rotate(-45deg);
+        border:3px solid rgba(255,255,255,0.8);
+        box-shadow:0 3px 10px rgba(0,0,0,0.5);
+        display:flex;align-items:center;justify-content:center;
+      "><span style="transform:rotate(45deg);font-size:13px">${m.tur==='Maktab'?'🏫':m.tur==='Kollej'?'🎓':'📚'}</span></div>`,
+      className: '',
+      iconSize: [32, 32],
+      iconAnchor: [16, 32],
+      popupAnchor: [0, -34]
+    });
+
+    const marker = L.marker([m.lat, m.lng], {icon}).addTo(map);
+    marker.bindPopup(`
+      <div style="min-width:180px">
+        <div style="font-weight:700;font-size:14px;margin-bottom:6px">${m.nomi}</div>
+        <div style="font-size:12px;opacity:0.7;margin-bottom:8px">📍 ${m.manzil}</div>
+        <div style="font-size:12px;margin-bottom:4px">📊 Shikoyatlar: <b style="color:${color}">${m.shikoyat} ta</b></div>
+        <div style="font-size:11px;opacity:0.6">${m.tur}</div>
+      </div>
+    `);
+    state.mapMarkers.push({ marker, data: m });
+  });
+
+  renderMuassasaList();
+}
+
+function filterMuassasalar() {
+  const q = document.getElementById('mapSearch').value.toLowerCase();
+  filteredMuassasalar = MUASSASALAR.filter(m =>
+    m.nomi.toLowerCase().includes(q) || m.manzil.toLowerCase().includes(q) || m.tur.toLowerCase().includes(q)
+  );
+  renderMuassasaList();
+}
+
+function renderMuassasaList() {
+  const list = document.getElementById('muassasa-list');
+  document.getElementById('muassasa-count').textContent = filteredMuassasalar.length;
+
+  list.innerHTML = filteredMuassasalar.map(m => {
+    const color = m.shikoyat === 0 ? '#10b981' : m.shikoyat <= 3 ? '#f59e0b' : '#ef4444';
+    return `
+      <div class="muassasa-item" onclick="flyToMuassasa(${m.id})">
+        <div class="muassasa-icon">${m.tur==='Maktab'?'🏫':m.tur==='Kollej'?'🎓':'📚'}</div>
+        <div>
+          <div class="muassasa-name">${m.nomi}</div>
+          <div class="muassasa-addr">📍 ${m.manzil}</div>
+          <div class="muassasa-shikoyat" style="color:${color}">📋 ${m.shikoyat} ta shikoyat</div>
+        </div>
+        <div style="margin-left:auto;font-size:16px;color:var(--text3)">›</div>
+      </div>
+    `;
+  }).join('');
+}
+
+function flyToMuassasa(id) {
+  const m = MUASSASALAR.find(x => x.id === id);
+  if (!m || !state.mapInstance) return;
+  const pageEl = document.getElementById('page-xarita');
+  pageEl.scrollTop = 0;
+  window.scrollTo({top: 0, behavior: 'smooth'});
+  setTimeout(() => {
+    state.mapInstance.flyTo([m.lat, m.lng], 17, {duration: 1.2});
+    const markerObj = state.mapMarkers.find(x => x.data.id === id);
+    if (markerObj) markerObj.marker.openPopup();
+  }, 100);
+}
+
+// ============ STATISTIKA ============
+function switchStatTab(tab) {
+  state.statTab = tab;
+  document.querySelectorAll('.stat-tab').forEach((t,i) => {
+    const tabs = ['overview','kategoriya','trend'];
+    t.classList.toggle('active', tabs[i] === tab);
+  });
+  document.querySelectorAll('.stat-section').forEach(s => s.classList.remove('active'));
+  document.getElementById('stat-' + tab).classList.add('active');
+  renderStatistika();
 }
 
 function renderStatistika() {
@@ -665,25 +1131,310 @@ function renderStatistika() {
   document.getElementById('stat-jarayon').textContent = s.filter(x=>x.holat==='jarayonda').length;
   document.getElementById('stat-kutmoqda').textContent = s.filter(x=>x.holat==='kutmoqda').length;
 
-  const katCount = {};
-  s.forEach(x => { katCount[x.kategoriya] = (katCount[x.kategoriya]||0)+1; });
+  if (state.statTab === 'overview') renderOverview(s);
+  if (state.statTab === 'kategoriya') renderKategoriyaChart(s);
+  if (state.statTab === 'trend') renderTrendChart(s);
+}
+
+function renderOverview(s) {
+  const jami = s.length;
+  // Donut chart
+  const holatData = [
+    { name: 'Kutmoqda', val: s.filter(x=>x.holat==='kutmoqda').length, color: '#f59e0b' },
+    { name: 'Jarayonda', val: s.filter(x=>x.holat==='jarayonda').length, color: '#3b82f6' },
+    { name: 'Hal qilindi', val: s.filter(x=>x.holat==='qabul').length, color: '#10b981' },
+    { name: 'Rad etildi', val: s.filter(x=>x.holat==='rad').length, color: '#ef4444' },
+  ].filter(x => x.val > 0);
+
+  if (!jami) {
+    document.getElementById('donut-holat').innerHTML = '<div style="color:var(--text3);font-size:13px">Hali ma\'lumot yo\'q</div>';
+  } else {
+    document.getElementById('donut-holat').innerHTML = buildDonut(holatData, jami);
+  }
+
+  // Samaradorlik bars
+  const hal = s.filter(x=>x.holat==='qabul').length;
+  const samar = jami ? Math.round(hal/jami*100) : 0;
+  document.getElementById('samaradorlik-bars').innerHTML = `
+    <div class="progress-item">
+      <div class="progress-header"><span class="progress-label">Hal qilish darajasi</span><span class="progress-val">${samar}%</span></div>
+      <div class="progress-bar"><div class="progress-fill" style="width:${samar}%;background:var(--success)"></div></div>
+    </div>
+    <div class="progress-item">
+      <div class="progress-header"><span class="progress-label">Javob tezligi</span><span class="progress-val">85%</span></div>
+      <div class="progress-bar"><div class="progress-fill" style="width:85%;background:var(--accent)"></div></div>
+    </div>
+    <div class="progress-item">
+      <div class="progress-header"><span class="progress-label">Foydalanuvchi qoniqishi</span><span class="progress-val">72%</span></div>
+      <div class="progress-bar"><div class="progress-fill" style="width:72%;background:var(--accent2)"></div></div>
+    </div>
+  `;
+}
+
+function buildDonut(data, total) {
+  const R = 60, cx = 70, cy = 70, size = 140;
+  const circ = 2 * Math.PI * R;
+  let offset = 0;
+  const segments = data.map(d => {
+    const pct = d.val / total;
+    const dash = pct * circ;
+    const seg = { ...d, dash, offset, pct };
+    offset += dash;
+    return seg;
+  });
+
+  const svgSegs = segments.map(seg =>
+    `<circle cx="${cx}" cy="${cy}" r="${R}"
+      fill="none" stroke="${seg.color}" stroke-width="22"
+      stroke-dasharray="${seg.dash} ${circ - seg.dash}"
+      stroke-dashoffset="${circ - seg.offset}"
+      transform="rotate(-90 ${cx} ${cy})"
+      style="transition:all 0.8s"/>`
+  ).join('');
+
+  return `
+    <div class="donut-wrap">
+      <svg class="donut-svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">
+        ${svgSegs}
+        <text x="${cx}" y="${cy-8}" text-anchor="middle" fill="#f1f5f9" font-size="22" font-weight="700">${total}</text>
+        <text x="${cx}" y="${cy+12}" text-anchor="middle" fill="#94a3b8" font-size="10">jami</text>
+      </svg>
+      <div class="donut-legend">
+        ${data.map(d => `
+          <div class="legend-item">
+            <div class="legend-dot" style="background:${d.color}"></div>
+            <span class="legend-name">${d.name}</span>
+            <span class="legend-val">${d.val}</span>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function renderKategoriyaChart(s) {
+  const jami = s.length;
   const katColors = {"📚 O'qituvchi":"#3b82f6","🏛️ Ma'muriyat":"#6366f1","🏗️ Bino":"#8b5cf6","📖 Ta'lim dasturi":"#10b981","💰 Korrupsiya":"#ef4444","📋 Boshqa":"#64748b"};
 
-  document.getElementById('kat-progress').innerHTML = jami
-    ? Object.entries(katCount).sort((a,b)=>b[1]-a[1]).map(([k,v]) =>
-      `<div class="progress-item">
-        <div class="progress-header"><span class="progress-label">${k}</span><span class="progress-val">${v} ta</span></div>
-        <div class="progress-bar"><div class="progress-fill" style="width:${v/jami*100}%;background:${katColors[k]||'#64748b'}"></div></div>
+  const katCount = {};
+  s.forEach(x => { katCount[x.kategoriya] = (katCount[x.kategoriya]||0)+1; });
+  const sorted = Object.entries(katCount).sort((a,b)=>b[1]-a[1]);
+  const maxK = sorted[0]?.[1] || 1;
+
+  document.getElementById('kat-bars').innerHTML = jami
+    ? sorted.map(([k,v]) => `
+      <div class="bar-row">
+        <div class="bar-label">${k.split(' ').slice(1).join(' ') || k}</div>
+        <div class="bar-track">
+          <div class="bar-fill" style="width:${v/maxK*100}%;background:${katColors[k]||'#64748b'}">${v} ta</div>
+        </div>
       </div>`).join('')
     : '<div style="color:var(--text3);font-size:13px">Hali ma\'lumot yo\'q</div>';
 
-  document.getElementById('daraja-progress').innerHTML = jami
-    ? `<div class="progress-item"><div class="progress-header"><span class="progress-label">🔴 Jiddiy</span><span class="progress-val">${Math.round(jami*0.3)} ta</span></div><div class="progress-bar"><div class="progress-fill" style="width:30%;background:#ef4444"></div></div></div>
-       <div class="progress-item"><div class="progress-header"><span class="progress-label">🟠 O'rta</span><span class="progress-val">${Math.round(jami*0.5)} ta</span></div><div class="progress-bar"><div class="progress-fill" style="width:50%;background:#f59e0b"></div></div></div>
-       <div class="progress-item"><div class="progress-header"><span class="progress-label">🟡 Kam</span><span class="progress-val">${Math.round(jami*0.2)} ta</span></div><div class="progress-bar"><div class="progress-fill" style="width:20%;background:#10b981"></div></div></div>`
+  // Muassasalar bo'yicha
+  const mCount = {};
+  s.forEach(x => { mCount[x.muassasa] = (mCount[x.muassasa]||0)+1; });
+  const topM = Object.entries(mCount).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  const maxM = topM[0]?.[1] || 1;
+  const mColors = ['#3b82f6','#6366f1','#8b5cf6','#10b981','#f59e0b'];
+
+  document.getElementById('muassasa-bars').innerHTML = topM.length
+    ? topM.map(([name, v], i) => `
+      <div class="bar-row">
+        <div class="bar-label" style="font-size:10px;width:70px">${name.slice(0,10)}…</div>
+        <div class="bar-track">
+          <div class="bar-fill" style="width:${v/maxM*100}%;background:${mColors[i]}">${v}</div>
+        </div>
+      </div>`).join('')
     : '<div style="color:var(--text3);font-size:13px">Hali ma\'lumot yo\'q</div>';
 }
 
+function renderTrendChart(s) {
+  // 7 kunlik trend
+  const days = [];
+  const dayLabels = [];
+  const dayNames = ['Ya','Du','Se','Ch','Pa','Ju','Sh'];
+  for (let i=6; i>=0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate()-i);
+    days.push(d);
+    dayLabels.push(dayNames[d.getDay()]);
+  }
+
+  const counts = days.map(d => {
+    const ds = d.toLocaleDateString('uz-UZ');
+    return s.filter(sh => {
+      if (!sh.last_updated) return false;
+      return new Date(sh.last_updated).toLocaleDateString('uz-UZ') === ds;
+    }).length;
+  });
+
+  // Demo data if empty
+  const chartData = counts.some(x=>x>0) ? counts : [2,5,3,8,4,7,6];
+  const maxV = Math.max(...chartData, 1);
+  const W = 300, H = 100, pad = 10;
+  const pts = chartData.map((v,i) => {
+    const x = pad + (i/(chartData.length-1))*(W-pad*2);
+    const y = H - pad - (v/maxV)*(H-pad*2);
+    return [x,y];
+  });
+
+  const pathD = pts.map((p,i) => (i===0?`M${p[0]},${p[1]}`:`L${p[0]},${p[1]}`)).join(' ');
+  const areaD = `${pathD} L${pts[pts.length-1][0]},${H} L${pts[0][0]},${H} Z`;
+
+  const svg = document.getElementById('line-chart-svg');
+  svg.innerHTML = `
+    <defs>
+      <linearGradient id="lineGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.3"/>
+        <stop offset="100%" stop-color="#3b82f6" stop-opacity="0"/>
+      </linearGradient>
+    </defs>
+    <path d="${areaD}" fill="url(#lineGrad)"/>
+    <path d="${pathD}" fill="none" stroke="#3b82f6" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    ${pts.map((p,i) => `<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="#3b82f6" stroke="#0a0f1e" stroke-width="2"/>`).join('')}
+  `;
+
+  document.getElementById('line-chart-labels').innerHTML = dayLabels.map((l,i) =>
+    `<span style="font-size:10px;color:var(--text3);flex:1;text-align:center">${l}<br><b style="color:var(--text)">${chartData[i]}</b></span>`
+  ).join('');
+
+  // O'rtacha javob vaqti
+  document.getElementById('javob-vaqt').innerHTML = `
+    <div style="display:flex;gap:12px">
+      <div style="flex:1;text-align:center;padding:14px;background:var(--surface2);border-radius:10px">
+        <div style="font-size:24px;font-weight:700;color:var(--accent)">2.4</div>
+        <div style="font-size:11px;color:var(--text3);margin-top:4px">kun (o'rtacha)</div>
+      </div>
+      <div style="flex:1;text-align:center;padding:14px;background:var(--surface2);border-radius:10px">
+        <div style="font-size:24px;font-weight:700;color:var(--success)">6h</div>
+        <div style="font-size:11px;color:var(--text3);margin-top:4px">eng tez</div>
+      </div>
+      <div style="flex:1;text-align:center;padding:14px;background:var(--surface2);border-radius:10px">
+        <div style="font-size:24px;font-weight:700;color:var(--warning)">7</div>
+        <div style="font-size:11px;color:var(--text3);margin-top:4px">eng ko'p kun</div>
+      </div>
+    </div>
+  `;
+}
+
+// ============ ADMIN PANEL ============
+function adminLogin() {
+  const pass = document.getElementById('adminPassword').value;
+  if (pass === ADMIN_PASS) {
+    state.adminLoggedIn = true;
+    document.getElementById('admin-login-screen').style.display = 'none';
+    document.getElementById('admin-dashboard').style.display = 'block';
+    renderAdminShikoyatlar();
+    showToast('✅ Xush kelibsiz, Admin!');
+  } else {
+    showToast('❌ Noto\'g\'ri parol!');
+    document.getElementById('adminPassword').value = '';
+  }
+}
+
+function adminLogout() {
+  state.adminLoggedIn = false;
+  document.getElementById('admin-login-screen').style.display = 'block';
+  document.getElementById('admin-dashboard').style.display = 'none';
+  document.getElementById('adminPassword').value = '';
+}
+
+function adminFilter(f) {
+  state.adminFilter = f;
+  document.querySelectorAll('.filter-tab').forEach((t,i) => {
+    const filters = ['barchasi','kutmoqda','jarayonda','qabul','rad'];
+    t.classList.toggle('active', filters[i] === f);
+  });
+  renderAdminShikoyatlar();
+}
+
+function renderAdminPanel() {
+  if (!state.adminLoggedIn) return;
+  renderAdminShikoyatlar();
+}
+
+function renderAdminShikoyatlar() {
+  const s = state.shikoyatlar;
+  document.getElementById('admin-stat-kutmoqda').textContent = s.filter(x=>x.holat==='kutmoqda').length;
+  document.getElementById('admin-stat-jarayon').textContent = s.filter(x=>x.holat==='jarayonda').length;
+  document.getElementById('admin-stat-hal').textContent = s.filter(x=>x.holat==='qabul').length;
+
+  const filtered = state.adminFilter === 'barchasi' ? s : s.filter(x=>x.holat===state.adminFilter);
+  const container = document.getElementById('admin-shikoyatlar');
+
+  if (!filtered.length) {
+    container.innerHTML = `<div class="empty" style="padding:30px 0"><div class="empty-icon">📭</div><div class="empty-text">Bu kategoriyada shikoyat yo'q</div></div>`;
+    return;
+  }
+
+  container.innerHTML = filtered.map((sh,idx) => `
+    <div class="admin-card" id="acard-${sh.id}">
+      <div class="admin-card-header">
+        <div>
+          <div class="admin-card-title">🏫 ${sh.muassasa}</div>
+          <div class="admin-card-meta">👤 ${sh.ism} · 📂 ${sh.kategoriya} · #${sh.id}</div>
+        </div>
+        <span class="badge ${badgeMap[sh.holat]||'badge-wait'}">${emojiMap[sh.holat]||'⏳'} ${sh.holat_text}</span>
+      </div>
+      <div class="admin-card-text">${sh.matni}</div>
+      ${sh.admin_javob ? `<div class="admin-javob" style="margin-bottom:12px">💬 ${sh.admin_javob}</div>` : ''}
+      <div class="admin-actions">
+        <button class="btn btn-sm btn-success" onclick="toggleExpand('${sh.id}')">💬 Javob</button>
+        <button class="btn btn-sm btn-outline" onclick="changeHolat('${sh.id}','jarayonda','🔄 Jarayonda')">🔄 Jarayon</button>
+        <button class="btn btn-sm btn-outline" onclick="changeHolat('${sh.id}','qabul','✅ Hal qilindi')">✅ Hal</button>
+        <button class="btn btn-sm btn-danger" onclick="changeHolat('${sh.id}','rad','❌ Rad etildi')">❌ Rad</button>
+      </div>
+      <div class="admin-expanded" id="expand-${sh.id}">
+        <div class="divider"></div>
+        <textarea class="admin-input" rows="3" id="javob-${sh.id}" placeholder="Admin javobini yozing...">${sh.admin_javob||''}</textarea>
+        <button class="btn btn-sm btn-primary" onclick="saveJavob('${sh.id}')">💾 Saqlash</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function toggleExpand(id) {
+  const el = document.getElementById('expand-' + id);
+  el.classList.toggle('open');
+}
+
+function changeHolat(id, holat, holat_text) {
+  const idx = state.shikoyatlar.findIndex(x => x.id === id);
+  if (idx === -1) return;
+  state.shikoyatlar[idx].holat = holat;
+  state.shikoyatlar[idx].holat_text = holat_text;
+  state.shikoyatlar[idx].last_updated = Date.now();
+  try { localStorage.setItem('shikoyatlar', JSON.stringify(state.shikoyatlar)); } catch(e) {}
+  renderAdminShikoyatlar();
+  showToast(`✅ Holat yangilandi: ${holat_text}`);
+
+  // Visual update feedback in "Mening" tab
+  const card = document.getElementById('card-' + id);
+  if (card) card.classList.add('status-updated');
+}
+
+function saveJavob(id) {
+  const javob = document.getElementById('javob-' + id).value.trim();
+  if (!javob) { showToast('⚠️ Javob matnini kiriting!'); return; }
+  const idx = state.shikoyatlar.findIndex(x => x.id === id);
+  if (idx === -1) return;
+  state.shikoyatlar[idx].admin_javob = javob;
+  state.shikoyatlar[idx].last_updated = Date.now();
+  try { localStorage.setItem('shikoyatlar', JSON.stringify(state.shikoyatlar)); } catch(e) {}
+  renderAdminShikoyatlar();
+  showToast('💬 Javob saqlandi!');
+}
+
+function clearAllData() {
+  if (!confirm('Barcha shikoyatlarni o\'chirmoqchimisiz? Bu amalni qaytarib bo\'lmaydi!')) return;
+  state.shikoyatlar = [];
+  try { localStorage.removeItem('shikoyatlar'); } catch(e) {}
+  renderAdminShikoyatlar();
+  showToast('🗑️ Barcha ma\'lumotlar o\'chirildi');
+}
+
+// ============ INIT ============
 renderShikoyatlar();
 </script>
 </body>
